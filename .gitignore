@@ -3,6 +3,7 @@
 .agents/
 .specify/
 dist/
+apt-repo/
 .release-build/
 __pycache__/
 *.pyc

@@ -5,7 +5,6 @@ cmd_init() {
   parse_init_args "$@"
 
   if [ "$INIT_NON_INTERACTIVE" -eq 0 ]; then
-    print_banner
     if [ -z "${INIT_ASSISTANTS:-}" ]; then
       INIT_ASSISTANTS="$(prompt_multiselect "assistant targets" "${SUPPORTED_ASSISTANTS[@]}")"
     fi

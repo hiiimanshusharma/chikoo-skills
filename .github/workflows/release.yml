@@ -7,10 +7,14 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
     env:
       APP_NAME: chikoo-skills
     steps:
@@ -62,3 +66,21 @@ jobs:
         run: |
           pipx install cloudsmith-cli
           cloudsmith push deb "$CLOUDSMITH_REPO" dist/*.deb --republish
+
+      - name: Build GitHub Pages APT repo (free)
+        if: ${{ vars.APT_PAGES_ENABLED == 'true' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev
+          chmod +x scripts/publish-apt-pages.sh
+          scripts/publish-apt-pages.sh
+
+      - name: Upload Pages artifact
+        if: ${{ vars.APT_PAGES_ENABLED == 'true' }}
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: apt-repo
+
+      - name: Deploy to GitHub Pages
+        if: ${{ vars.APT_PAGES_ENABLED == 'true' }}
+        uses: actions/deploy-pages@v4

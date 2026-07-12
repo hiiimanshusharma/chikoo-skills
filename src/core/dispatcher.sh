@@ -47,6 +47,7 @@ EOF
 
 dispatch() {
   local cmd="${1:-}"
+  print_banner
   case "$cmd" in
     ""|--help|-h|help)
       show_help

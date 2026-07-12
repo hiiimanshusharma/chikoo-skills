@@ -30,6 +30,10 @@ Optional for APT publish via Cloudsmith:
 - `vars.CLOUDSMITH_REPO` (example: `org/repo`)
 - `secrets.CLOUDSMITH_API_KEY`
 
+Optional for free APT publish via GitHub Pages:
+- `vars.APT_PAGES_ENABLED=true`
+- Enable Pages for this repo (Settings -> Pages -> Source: GitHub Actions)
+
 ## Install Surfaces
 
 ### Homebrew
@@ -57,9 +61,37 @@ curl -fsSL https://get.chikoo.dev/install.sh | bash
 
 ### APT
 
-APT publishing is wired for Cloudsmith from release workflow. End-user commands depend on your Cloudsmith namespace/repo.
+Two APT publishing options are supported:
+
+1. Cloudsmith (optional, paid/free-tier): enabled with `CLOUDSMITH_*` vars/secrets.
+2. GitHub Pages (free): enabled with `APT_PAGES_ENABLED=true`.
+
+For GitHub Pages APT repo:
+
+```bash
+echo "deb [trusted=yes] https://chikoo-skills.github.io/chikoo-skills stable main" | sudo tee /etc/apt/sources.list.d/chikoo-skills.list
+sudo apt update
+sudo apt install chikoo-skills
+```
 
 ## Maintainer Scripts
 
 - `scripts/release-package.sh`: build tarballs, `.deb`, and checksums.
 - `scripts/update-homebrew-formula.sh`: update formula in separate tap repo using release checksums.
+- `scripts/publish-apt-pages.sh`: build a static APT repository for GitHub Pages.
+- `scripts/setup-branch-protection.sh`: apply GitHub branch protection via `gh api`.
+
+## Branch Protection
+
+Protect `main` with PR-only merges, 1 required review, linear history, no force-push, and no delete:
+
+```bash
+chmod +x scripts/setup-branch-protection.sh
+scripts/setup-branch-protection.sh main
+```
+
+Optionally target another repo:
+
+```bash
+REPO=owner/repo scripts/setup-branch-protection.sh main
+```
