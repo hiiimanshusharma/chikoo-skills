@@ -1,0 +1,86 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    env:
+      APP_NAME: chikoo-skills
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate tag format
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if ! echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Tag must be semantic (vX.Y.Z). Got: $TAG"
+            exit 1
+          fi
+
+      - name: Build release artifacts
+        run: |
+          chmod +x scripts/release-package.sh
+          scripts/release-package.sh "${GITHUB_REF_NAME}"
+
+      - name: Create or update GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*
+          draft: false
+          prerelease: false
+
+      - name: Update Homebrew formula in tap
+        if: ${{ secrets.HOMEBREW_TAP_TOKEN != '' }}
+        env:
+          TAP_REPO: ${{ vars.HOMEBREW_TAP_REPO }}
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "${TAP_REPO:-}" ]; then
+            echo "HOMEBREW_TAP_REPO variable is not set. Skipping formula update."
+            exit 0
+          fi
+          chmod +x scripts/update-homebrew-formula.sh
+          scripts/update-homebrew-formula.sh \
+            --tag "${GITHUB_REF_NAME}" \
+            --tap-repo "$TAP_REPO" \
+            --token "$TAP_TOKEN"
+
+      - name: Publish APT package to Cloudsmith
+        if: ${{ secrets.CLOUDSMITH_API_KEY != '' && vars.CLOUDSMITH_REPO != '' }}
+        env:
+          CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
+          CLOUDSMITH_REPO: ${{ vars.CLOUDSMITH_REPO }}
+        run: |
+          pipx install cloudsmith-cli
+          cloudsmith push deb "$CLOUDSMITH_REPO" dist/*.deb --republish
+
+      - name: Build GitHub Pages APT repo (free)
+        if: ${{ vars.APT_PAGES_ENABLED == 'true' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev
+          chmod +x scripts/publish-apt-pages.sh
+          scripts/publish-apt-pages.sh
+
+      - name: Upload Pages artifact
+        if: ${{ vars.APT_PAGES_ENABLED == 'true' }}
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: apt-repo
+
+      - name: Deploy to GitHub Pages
+        if: ${{ vars.APT_PAGES_ENABLED == 'true' }}
+        uses: actions/deploy-pages@v4

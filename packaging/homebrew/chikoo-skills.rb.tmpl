@@ -1,0 +1,17 @@
+class ChikooSkills < Formula
+  desc "Agentic setup CLI for multi-assistant workflows"
+  homepage "https://github.com/chikoo-skills/chikoo-skills"
+  url "__URL__"
+  sha256 "__SHA256__"
+  version "__VERSION__"
+  license "MIT"
+
+  def install
+    bin.install "chikoo-skills"
+  end
+
+  test do
+    output = shell_output("#{bin}/chikoo-skills --version")
+    assert_match "chikoo-skills", output
+  end
+end

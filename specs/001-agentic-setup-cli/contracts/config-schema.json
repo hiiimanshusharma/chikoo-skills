@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chikoo-skills.local/schemas/project-config.json",
+  "title": "chikoo-skills Project Configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "cli_name",
+    "initialized_at",
+    "updated_at",
+    "target_path",
+    "assistant_targets",
+    "integration_targets",
+    "interactive_default",
+    "banner"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cli_name": {
+      "type": "string",
+      "const": "chikoo-skills"
+    },
+    "initialized_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "target_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "assistant_targets": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": ["claude-code", "codex", "copilot", "cursor", "antigravity"]
+      }
+    },
+    "integration_targets": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": ["github", "jira", "local"]
+      }
+    },
+    "interactive_default": {
+      "type": "boolean",
+      "const": true
+    },
+    "conflict_policy_non_interactive": {
+      "type": "string",
+      "enum": ["fail", "merge", "overwrite", "skip"]
+    },
+    "banner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "color", "fallback_plain"],
+      "properties": {
+        "text": {
+          "type": "string",
+          "const": "chiku"
+        },
+        "color": {
+          "type": "string",
+          "const": "magenta"
+        },
+        "fallback_plain": {
+          "type": "boolean",
+          "const": true
+        }
+      }
+    }
+  }
+}

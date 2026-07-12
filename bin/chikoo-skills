@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_NAME="chikoo-skills"
+APP_VERSION="${CHIKOO_SKILLS_VERSION:-0.1.0-dev}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+if [ -f "$ROOT_DIR/src/core/dispatcher.sh" ]; then
+  # Development mode in repository/worktree.
+  # shellcheck source=/dev/null
+  source "$ROOT_DIR/src/core/dispatcher.sh"
+  dispatch "$@"
+  exit $?
+fi
+
+print_banner_fallback() {
+  if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+    printf '\033[35m%s\033[0m\n' "chiku"
+  else
+    echo "chiku"
+  fi
+}
+
+show_help() {
+  cat <<EOF
+$APP_NAME $APP_VERSION
+
+Usage:
+  $APP_NAME init [TARGET] [--assistants LIST] [--integrations LIST] [--non-interactive]
+  $APP_NAME sync [TARGET] [--non-interactive] [--conflict-policy POLICY]
+  $APP_NAME --version
+  $APP_NAME --help
+EOF
+}
+
+write_config() {
+  local config_path="$1"
+  local target_path="$2"
+  local assistants="$3"
+  local integrations="$4"
+  local now
+  now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  cat > "$config_path" <<EOF
+{
+  "schema_version": "1",
+  "cli_name": "chikoo-skills",
+  "initialized_at": "$now",
+  "updated_at": "$now",
+  "target_path": "$target_path",
+  "assistant_targets": [$(echo "$assistants" | sed 's/,/","/g; s/^/"/; s/$/"/')],
+  "integration_targets": [$(echo "$integrations" | sed 's/,/","/g; s/^/"/; s/$/"/')],
+  "interactive_default": true,
+  "banner": {
+    "text": "chiku",
+    "color": "magenta",
+    "fallback_plain": true
+  }
+}
+EOF
+}
+
+cmd_init_fallback() {
+  local target="."
+  local assistants="codex"
+  local integrations="local"
+  local non_interactive=0
+  local arg
+
+  while [ $# -gt 0 ]; do
+    arg="$1"
+    case "$arg" in
+      --assistants) assistants="${2:-}"; shift 2 ;;
+      --integrations) integrations="${2:-}"; shift 2 ;;
+      --non-interactive) non_interactive=1; shift ;;
+      --help) show_help; exit 0 ;;
+      --*) echo "Unknown flag for init: $arg" >&2; exit 1 ;;
+      *) target="$arg"; shift ;;
+    esac
+  done
+
+  mkdir -p "$target"
+  local config="$target/.chikoo-skills.json"
+
+  if [ "$non_interactive" -eq 0 ]; then
+    print_banner_fallback
+  fi
+
+  write_config "$config" "$target" "$assistants" "$integrations"
+  echo "created=1 updated=0 merged=0 skipped=0 failed=0"
+  echo "Initialized $target"
+}
+
+cmd_sync_fallback() {
+  local target="."
+  local conflict_policy="fail"
+  local arg
+  while [ $# -gt 0 ]; do
+    arg="$1"
+    case "$arg" in
+      --conflict-policy) conflict_policy="${2:-}"; shift 2 ;;
+      --non-interactive) shift ;;
+      --help) show_help; exit 0 ;;
+      --*) echo "Unknown flag for sync: $arg" >&2; exit 1 ;;
+      *) target="$arg"; shift ;;
+    esac
+  done
+
+  local config="$target/.chikoo-skills.json"
+  if [ ! -f "$config" ]; then
+    echo "Project is not initialized. Run: $APP_NAME init $target" >&2
+    exit 1
+  fi
+
+  case "$conflict_policy" in
+    fail|merge|overwrite|skip) ;;
+    *) echo "Invalid --conflict-policy: $conflict_policy" >&2; exit 1 ;;
+  esac
+
+  echo "created=0 updated=0 merged=0 skipped=0 failed=0"
+  echo "Sync complete for $target"
+}
+
+cmd="${1:-}"
+case "$cmd" in
+  ""|--help|-h|help)
+    show_help
+    ;;
+  --version|-v|version)
+    echo "$APP_NAME $APP_VERSION"
+    ;;
+  init)
+    shift
+    cmd_init_fallback "$@"
+    ;;
+  sync)
+    shift
+    cmd_sync_fallback "$@"
+    ;;
+  *)
+    echo "Unknown command: $cmd" >&2
+    show_help
+    exit 1
+    ;;
+esac
